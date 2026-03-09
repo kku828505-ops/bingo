@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ADHD Bingo</title>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #f2f4f8;
+            --card-bg: #ffffff;
+            --primary-blue: #6da2fb;
+            --text-main: #333333;
+            --text-sub: #888888;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            color: var(--text-main);
+        }
+
+        .container {
+            width: 100%;
+            max-width: 400px;
+            padding-bottom: 20px; /* 截图留白 */
+        }
+
+        /* 头部 */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 28px;
+            background: #eae4fa;
+            padding: 5px 15px;
+            border-radius: 12px;
+            display: inline-block;
+        }
+        .date-info {
+            color: var(--text-sub);
+            font-size: 14px;
+            margin-top: 5px;
+        }
+
+        /* 每日鸡汤 */
+        .quote-card {
+            background: #fff3e0;
+            color: #e65100;
+            padding: 12px 15px;
+            border-radius: 12px;
+            font-size: 13px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.02);
+        }
+        .quote-text { flex: 1; font-weight: bold; }
+        .quote-close { 
+            cursor: pointer; 
+            font-size: 16px; 
+            color: #ff9800; 
+            padding-left: 10px;
+            user-select: none;
+        }
+        
+        /* 进度卡片 */
+        .progress-card {
+            background: var(--card-bg);
+            border-radius: 20px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.03);
+            position: relative;
+        }
+        .progress-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .progress-title { font-size: 18px; font-weight: bold; }
+        .progress-subtitle { font-size: 14px; color: var(--text-sub); margin-top: 4px; }
+        .circle-progress {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            border: 4px solid #b39ddb;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: #7e57c2;
+        }
+        .progress-bar-container {
+            height: 8px;
+            background: #e0e0e0;
+            border-radius: 4px;
+            margin-top: 20px;
+            overflow: hidden;
+        }
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #6da2fb, #66bb6a);
+            width: 0%;
+            transition: width 0.5s ease;
+        }
+        .progress-footer {
+            margin-top: 10px;
+            font-size: 12px;
+            color: #4caf50;
+            font-weight: bold;
+        }
+
+        /* 连线徽章 */
+        .badge {
+            display: none;
+            background: #fff9c4;
+            color: #d84315;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            width: fit-content;
+        }
+
+        /* 5x5 矩阵 */
+        .grid-card {
+            background: var(--card-bg);
+            border-radius: 20px;
+            padding: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.03);
+            margin-bottom: 20px;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 10px;
+        }
+        .cell {
+            aspect-ratio: 1;
+            border-radius: 12px;
+            border: none;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 5px;
+            position: relative;
+            user-select: none;
+        }
+        .color-0 { background-color: #fce4ec; color: #d81b60; } 
+        .color-1 { background-color: #fff9c4; color: #f57f17; } 
+        .color-2 { background-color: #e8f5e9; color: #388e3c; } 
+        .color-3 { background-color: #f3e5f5; color: #8e24aa; } 
+        .color-4 { background-color: #e3f2fd; color: #1976d2; } 
+        
+        .cell.completed {
+            background-color: var(--primary-blue) !important;
+            color: white !important;
+            transform: scale(0.95);
+        }
+        .cell.completed::after {
+            content: '✓';
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            font-size: 10px;
+            color: white;
+            opacity: 0.8;
+        }
+
+        /* 底部控制栏 */
+        .controls {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 30px;
+        }
+        .btn {
+            padding: 12px;
+            border-radius: 12px;
+            border: none;
+            font-weight: bold;
+            cursor: pointer;
+            transition: opacity 0.2s;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+        }
+        .btn:hover { opacity: 0.8; }
+        .btn-full { grid-column: span 2; }
+        
+        /* 按钮颜色分类 */
+        .btn-blue { background: #e3f2fd; color: #1976d2; }
+        .btn-red { background: #fce4ec; color: #d81b60; }
+        .btn-green { background: #e8f5e9; color: #388e3c; }
+        .btn-yellow { background: #fff9c4; color: #f57f17; }
+        .btn-purple { background: #f3e5f5; color: #8e24aa; }
+        .btn-dark { background: #333; color: #fff; }
+
+        /* 弹窗通用样式 */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-content {
+            background: var(--card-bg);
+            width: 90%;
+            max-width: 360px;
+            border-radius: 20px;
+            padding: 20px;
+            max-height: 80vh;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 10px;
+        }
+        .modal-header h2 { margin: 0; font-size: 18px; }
+        .close-btn { font-size: 24px; cursor: pointer; color: var(--text-sub); }
+        .modal-body { overflow-y: auto; flex: 1; }
+
+        /* 日历样式 */
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 5px;
+            text-align: center;
+        }
+        .cal-header { font-size: 12px; color: var(--text-sub); margin-bottom: 5px; }
+        .cal-day {
+            aspect-ratio: 1;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            background: #f5f5f5;
+        }
+        .cal-day.has-data { background: #e8f5e9; color: #2e7d32; font-weight: bold; cursor: pointer;}
+        .cal-day.empty { background: transparent; }
+        .cal-percent { font-size: 10px; color: #888; margin-top: 2px; }
+
+    </style>
+</head>
+<body>
+
+<div class="container" id="app-container">
+    <div class="header">
+        <div>
+            <h1>ADHD Bingo</h1>
+            <div class="date-info" id="date-display"></div>
+        </div>
+    </div>
+
+    <div class="quote-card" id="quote-card">
+        <div class="quote-text" id="quote-text"></div>
+        <div class="quote-close" onclick="toggleQuote(false)" title="隐藏句子">×</div>
+    </div>
+
+    <div class="progress-card">
+        <div class="progress-header">
+            <div>
+                <div class="progress-title">今日完成进度</div>
+                <div class="progress-subtitle">Bingo! 继续超越 🎉</div>
+            </div>
+            <div class="circle-progress" id="percent-circle">0%</div>
+        </div>
+        <div class="progress-bar-container">
+            <div class="progress-bar" id="progress-bar"></div>
+        </div>
+        <div class="progress-footer" id="progress-text">已完成 0 项</div>
+    </div>
+
+    <div class="badge" id="line-badge">🎯 连成 X 条线！</div>
+
+    <div class="grid-card">
+        <div class="grid" id="bingo-grid"></div>
+    </div>
+
+    <div class="controls" id="action-controls">
+        <button class="btn btn-dark btn-full" onclick="exportImage()">📸 一键生成打卡图</button>
+        <button class="btn btn-blue" onclick="shuffleCurrent()">🔀 随机排列</button>
+        <button class="btn btn-red" onclick="resetAll()">↺ 重置进度</button>
+        <button class="btn btn-green btn-full" onclick="openCalendarModal()">📅 历史回顾 (日历)</button>
+        <button class="btn btn-yellow" onclick="addNewTaskPool()">+ 添加新任务</button>
+        <button class="btn btn-purple" onclick="openManageModal()">⚙️ 管理词库</button>
+        <button class="btn btn-full" style="background:#eee; color:#666;" onclick="toggleQuote(true)" id="btn-show-quote">💡 开启每日寄语</button>
+    </div>
+</div>
+
+<div class="modal-overlay" id="manage-modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2>管理任务词库</h2>
+            <span class="close-btn" onclick="closeModal('manage-modal')">&times;</span>
+        </div>
+        <div class="modal-body" id="manage-task-list" style="display: flex; flex-direction: column; gap: 10px;"></div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="calendar-modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2 id="calendar-month-title">打卡日历</h2>
+            <span class="close-btn" onclick="closeModal('calendar-modal')">&times;</span>
+        </div>
+        <div class="modal-body">
+            <div class="calendar-grid" id="calendar-grid">
+                <div class="cal-header">日</div><div class="cal-header">一</div><div class="cal-header">二</div>
+                <div class="cal-header">三</div><div class="cal-header">四</div><div class="cal-header">五</div><div class="cal-header">六</div>
+                </div>
+            <p style="text-align: center; font-size: 12px; color: #888; margin-top: 15px;">点击有颜色的日期可查看当天完成率</p>
+        </div>
+    </div>
+</div>
+
+<script>
+    /* ================= 数据初始化 ================= */
+    let taskPool = [
+        "看电影", "吃补剂", "捡垃圾", "洗头", "跳舞", "看剧", "健身环", "采购食材", 
+        "洗碗", "拳击", "好睡眠", "无氧", "看书", "有氧", "倒垃圾", "写公众号", 
+        "打游戏", "法语", "听播客", "收衣服", "剪贴板", "断舍离", "日语", "拉伸", 
+        "拖地", "冥想", "喝水", "护肤", "早睡", "做手帐"
+    ];
+
+    const quotes = [
+        "焦虑是对未来的过度预演，请把心收回今天。",
+        "完成比完美更重要。",
+        "允许自己偶尔停下来休息，这也是进步。",
+        "哪怕只做了一点点，也是一种前进。",
+        "你的价值不由今天的效率决定。",
+        "大目标拆小，一步步来，你已经做得很好了。",
+        "大脑需要多巴胺，给自己一点微小的奖励吧！",
+        "今天没做完也没关系，明天又是全新的一天。"
+    ];
+
+    let currentTasks = [];
+    let completedStates = new Array(25).fill(false);
+    let cellColors = new Array(25).fill(0);
+    let previousLines = 0;
+
+    // 获取本地时间，防止时区导致日期错误
+    const d = new Date();
+    const todayDate = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+
+    function init() {
+        const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        document.getElementById('date-display').innerText = `${todayDate.replace(/-/g, '/')} · ${days[d.getDay()]}`;
+
+        initQuote();
+        loadData();
+        renderGrid();
+        updateProgress();
+    }
+
+    /* ================= 每日鸡汤逻辑 ================= */
+    function initQuote() {
+        const isQuoteHidden = localStorage.getItem('adhd_quote_hidden') === 'true';
+        if (isQuoteHidden) {
+            document.getElementById('quote-card').style.display = 'none';
+            document.getElementById('btn-show-quote').style.display = 'flex';
+        } else {
+            // 根据日期固定选择一句，每天不重样
+            const dayOfYear = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 1000 / 60 / 60 / 24);
+            const quote = quotes[dayOfYear % quotes.length];
+            document.getElementById('quote-text').innerText = "💡 " + quote;
+            document.getElementById('quote-card').style.display = 'flex';
+            document.getElementById('btn-show-quote').style.display = 'none';
+        }
+    }
+
+    function toggleQuote(show) {
+        if (show) {
+            localStorage.setItem('adhd_quote_hidden', 'false');
+        } else {
+            localStorage.setItem('adhd_quote_hidden', 'true');
+        }
+        initQuote();
+    }
+
+    /* ================= 核心数据逻辑 ================= */
+    function loadData() {
+        const savedPool = localStorage.getItem('adhd_taskPool');
+        if (savedPool) taskPool = JSON.parse(savedPool);
+
+        const savedData = localStorage.getItem('adhd_bingo_' + todayDate);
+        if (savedData) {
+            const parsed = JSON.parse(savedData);
+            currentTasks = parsed.tasks;
+            completedStates = parsed.states;
+            cellColors = parsed.colors;
+        } else {
+            generateNewTasks(false); 
+        }
+    }
+
+    function saveData() {
+        localStorage.setItem('adhd_bingo_' + todayDate, JSON.stringify({
+            tasks: currentTasks,
+            states: completedStates,
+            colors: cellColors
+        }));
+    }
+
+    function generateNewTasks(forceRender = true) {
+        let shuffled = [...taskPool].sort(() => 0.5 - Math.random());
+        while (shuffled.length < 25) { shuffled.push("自定义任务" + (shuffled.length + 1)); }
+        currentTasks = shuffled.slice(0, 25);
+        completedStates.fill(false);
+        previousLines = 0;
+        for (let i = 0; i < 25; i++) { cellColors[i] = Math.floor(Math.random() * 5); }
+        saveData();
+        if (forceRender) { renderGrid(); updateProgress(); }
+    }
+
+    function shuffleCurrent() {
+        let combined = currentTasks.map((t, i) => ({ t, s: completedStates[i], c: cellColors[i] }));
+        combined.sort(() => 0.5 - Math.random());
+        currentTasks = combined.map(item => item.t);
+        completedStates = combined.map(item => item.s);
+        cellColors = combined.map(item => item.c);
+        saveData(); renderGrid(); updateProgress();
+    }
+
+    function resetAll() {
+        if(confirm("确定要取消今天所有的完成标记吗？")) {
+            completedStates.fill(false); previousLines = 0;
+            saveData(); renderGrid(); updateProgress();
+        }
+    }
+
+    function toggleTask(index) {
+        completedStates[index] = !completedStates[index];
+        saveData(); renderGrid(); updateProgress();
+    }
+
+    function renderGrid() {
+        const grid = document.getElementById('bingo-grid');
+        grid.innerHTML = '';
+        currentTasks.forEach((task, index) => {
+            const btn = document.createElement('div');
+            btn.className = `cell color-${cellColors[index]} ${completedStates[index] ? 'completed' : ''}`;
+            btn.innerText = task;
+            btn.onclick = () => toggleTask(index);
+            grid.appendChild(btn);
+        });
+    }
+
+    /* ================= 进度与特效 ================= */
+    function checkLines() {
+        let lines = 0;
+        for (let i = 0; i < 5; i++) { if (completedStates.slice(i * 5, i * 5 + 5).every(val => val === true)) lines++; }
+        for (let i = 0; i < 5; i++) {
+            let colCompleted = true;
+            for (let j = 0; j < 5; j++) { if (!completedStates[j * 5 + i]) colCompleted = false; }
+            if (colCompleted) lines++;
+        }
+        return lines;
+    }
+
+    function updateProgress() {
+        const completedCount = completedStates.filter(Boolean).length;
+        const percent = Math.round((completedCount / 5) * 100); 
+        
+        document.getElementById('percent-circle').innerText = percent + '%';
+        document.getElementById('progress-bar').style.width = Math.min(percent, 100) + '%'; 
+        
+        const footerText = completedCount > 5 
+            ? `已额外完成 ${completedCount - 5} 项 · 总计 ${completedCount} 项` 
+            : `已完成 ${completedCount} 项，差 ${5 - completedCount} 项达成 100%`;
+        document.getElementById('progress-text').innerText = footerText;
+
+        const currentLines = checkLines();
+        const badge = document.getElementById('line-badge');
+        
+        if (currentLines > 0) {
+            badge.style.display = 'block'; badge.innerText = `🎯 连成 ${currentLines} 条线！`;
+        } else { badge.style.display = 'none'; }
+
+        if (currentLines > previousLines) { fireConfetti(); }
+        previousLines = currentLines;
+    }
+
+    function fireConfetti() {
+        var duration = 3 * 1000;
+        var animationEnd = Date.now() + duration;
+        var defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 0 };
+        function randomInRange(min, max) { return Math.random() * (max - min) + min; }
+        var interval = setInterval(function() {
+            var timeLeft = animationEnd - Date.now();
+            if (timeLeft <= 0) { return clearInterval(interval); }
+            var particleCount = 50 * (timeLeft / duration);
+            confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 } }));
+            confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 } }));
+        }, 250);
+    }
+
+    /* ================= 弹窗管理 ================= */
+    function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+
+    /* --- 词库管理 --- */
+    function addNewTaskPool() {
+        const newTask = prompt("请输入你想添加的日常任务：");
+        if (newTask && newTask.trim() !== "") {
+            taskPool.push(newTask.trim());
+            localStorage.setItem('adhd_taskPool', JSON.stringify(taskPool));
+            alert("添加成功！");
+        }
+    }
+
+    function openManageModal() {
+        document.getElementById('manage-modal').style.display = 'flex';
+        const list = document.getElementById('manage-task-list');
+        list.innerHTML = '';
+        taskPool.forEach((task, index) => {
+            const div = document.createElement('div');
+            div.style.cssText = "display:flex; justify-content:space-between; align-items:center; border-bottom:1px dashed #eee; padding-bottom:5px;";
+            div.innerHTML = `
+                <span style="font-size:14px">${task}</span>
+                <div>
+                    <button style="border:none; border-radius:4px; padding:4px 8px; background:#e3f2fd; color:#1976d2;" onclick="editTask(${index})">编辑</button>
+                    <button style="border:none; border-radius:4px; padding:4px 8px; background:#fce4ec; color:#d81b60;" onclick="deleteTask(${index})">删除</button>
+                </div>
+            `;
+            list.appendChild(div);
+        });
+    }
+
+    function editTask(index) {
+        const oldTask = taskPool[index];
+        const newTask = prompt("修改任务名称：", oldTask);
+        if (newTask && newTask.trim() !== "" && newTask !== oldTask) {
+            taskPool[index] = newTask.trim();
+            localStorage.setItem('adhd_taskPool', JSON.stringify(taskPool));
+            const gridIndex = currentTasks.indexOf(oldTask);
+            if (gridIndex !== -1) { currentTasks[gridIndex] = newTask.trim(); saveData(); renderGrid(); }
+            openManageModal(); 
+        }
+    }
+
+    function deleteTask(index) {
+        const taskToDelete = taskPool[index];
+        if (confirm(`确定要删除 "${taskToDelete}" 吗？`)) {
+            taskPool.splice(index, 1);
+            localStorage.setItem('adhd_taskPool', JSON.stringify(taskPool));
+            const gridIndex = currentTasks.indexOf(taskToDelete);
+            if (gridIndex !== -1) {
+                let availableTasks = taskPool.filter(t => !currentTasks.includes(t));
+                currentTasks[gridIndex] = availableTasks.length > 0 ? availableTasks[Math.floor(Math.random() * availableTasks.length)] : "空任务";
+                completedStates[gridIndex] = false; 
+                saveData(); renderGrid(); updateProgress();
+            }
+            openManageModal(); 
+        }
+    }
+
+    /* ================= 截图导出功能 ================= */
+    function exportImage() {
+        const container = document.getElementById('app-container');
+        const controls = document.getElementById('action-controls');
+        const oldTitle = document.title;
+        
+        // 1. 隐藏按钮和提示
+        controls.style.display = 'none';
+        
+        // 2. 截图
+        html2canvas(container, {
+            backgroundColor: '#f2f4f8',
+            scale: 2 // 提高清晰度
+        }).then(canvas => {
+            // 3. 恢复按钮
+            controls.style.display = 'grid';
+            
+            // 4. 下载
+            let link = document.createElement('a');
+            link.download = `ADHD-打卡-${todayDate}.png`;
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        }).catch(err => {
+            controls.style.display = 'grid';
+            alert("生成图片失败，请检查浏览器权限。");
+        });
+    }
+
+    /* ================= 日历回顾功能 ================= */
+    function openCalendarModal() {
+        document.getElementById('calendar-modal').style.display = 'flex';
+        renderCalendar();
+    }
+
+    function renderCalendar() {
+        const grid = document.getElementById('calendar-grid');
+        const title = document.getElementById('calendar-month-title');
+        
+        const year = d.getFullYear();
+        const month = d.getMonth(); // 0-11
+        title.innerText = `${year}年 ${month + 1}月 打卡记录`;
+
+        // 清理旧日期格子（保留前7个星期表头）
+        while(grid.childNodes.length > 14) { grid.removeChild(grid.lastChild); }
+
+        const firstDay = new Date(year, month, 1).getDay(); // 0是周日
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+        // 填充空白格子
+        for (let i = 0; i < firstDay; i++) {
+            const emptyCell = document.createElement('div');
+            emptyCell.className = 'cal-day empty';
+            grid.appendChild(emptyCell);
+        }
+
+        // 填充实际日期
+        for (let i = 1; i <= daysInMonth; i++) {
+            const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
+            const cell = document.createElement('div');
+            cell.className = 'cal-day';
+            cell.innerHTML = `<span>${i}</span>`;
+
+            // 检查本地是否有那一天的记录
+            const historyData = localStorage.getItem('adhd_bingo_' + dateStr);
+            if (historyData) {
+                const parsed = JSON.parse(historyData);
+                const completedCount = parsed.states.filter(Boolean).length;
+                if (completedCount > 0) {
+                    const percent = Math.round((completedCount / 5) * 100);
+                    cell.classList.add('has-data');
+                    cell.innerHTML += `<span class="cal-percent">${percent}%</span>`;
+                    
+                    // 点击弹窗提示具体完成数量
+                    cell.onclick = () => alert(`${dateStr}\n\n你那天完成了 ${completedCount} 项任务，进度 ${percent}%！`);
+                }
+            }
+            // 高亮今天
+            if (dateStr === todayDate) { cell.style.border = "2px solid #6da2fb"; }
+
+            grid.appendChild(cell);
+        }
+    }
+
+    window.onload = init;
+
+</script>
+</body>
+</html>
